@@ -2,6 +2,7 @@ class_name TestCaseResult
 
 const TestCase := preload("../tests/test_case.gd")
 const _NO_REASON_GIVEN := "No reason given"
+const EqualityOverride := preload("./equality_override.gd")
 
 var passed: bool
 var message: String
@@ -58,7 +59,7 @@ static func from_dictionary(dictionary: Dictionary) -> TestCaseResult:
 # region Extra Constructors
 # =================================================================================================
 
-static func from_equals(expected, actual, failed_message: String = _NO_REASON_GIVEN, equals_override := EqualsOverride.equals_operator) -> TestCaseResult:
+static func from_equals(expected, actual, failed_message: String = _NO_REASON_GIVEN, equals_override := EqualityOverride.equals_operator) -> TestCaseResult:
 	var correct_type := typeof(expected) == typeof(actual)
 
 	if not correct_type:
@@ -69,7 +70,7 @@ static func from_equals(expected, actual, failed_message: String = _NO_REASON_GI
 	return from_equivalent(expected, actual, failed_message, equals_override)
 
 
-static func from_equivalent(expected, actual, failed_message: String = _NO_REASON_GIVEN, equals_override := EqualsOverride.equals_operator) -> TestCaseResult:
+static func from_equivalent(expected, actual, failed_message: String = _NO_REASON_GIVEN, equals_override := EqualityOverride.equals_operator) -> TestCaseResult:
 	if equals_override.call(expected, actual):
 		return TestCaseResult.new(true)
 
@@ -90,7 +91,7 @@ static func succeed() -> TestCaseResult:
 	return TestCaseResult.new(true)
 
 
-static func contains_same_items(expected: Array, real: Array, equals_override := EqualsOverride.equals_operator_type_safe) -> Array[TestCaseResult]:
+static func contains_same_items(expected: Array, real: Array, equals_override := EqualityOverride.equals_operator_type_safe) -> Array[TestCaseResult]:
 	var test_results: Array[TestCaseResult] = []
 
 	test_results.append(TestCaseResult.new(expected.size() == real.size(), "Expected array of size %s, got %s" % [expected.size(), real.size()]))
