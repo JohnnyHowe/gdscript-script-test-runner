@@ -82,6 +82,8 @@ func discover_tests():
 For CLI-compatible criteria:
 
 ```gdscript
+const UserArgumentParser := preload("../user_argument_parser.gd")
+
 var args := UserArgumentParser.parse_cmdline_user_args()
 var search_criteria = SearchCriteria.from_cli_args(args)
 ```

@@ -4,6 +4,7 @@ const SearchCriteria := preload("./discovery/search_criteria.gd")
 const TestDiscovery := preload("./discovery/test_discovery.gd")
 
 const CliHelpers := preload("./cli_helpers/cli_helpers.gd")
+const UserArgumentParser := preload("./user_argument_parser.gd")
 
 const TestFilter := preload("./test_filter.gd")
 const LogCapture := preload("./runner/log_capture.gd")

@@ -2,6 +2,7 @@ extends SceneTree
 
 const SearchCriteria := preload("./search_criteria.gd")
 const TestDiscovery := preload("./test_discovery.gd")
+const UserArgumentParser := preload("../user_argument_parser.gd")
 
 
 func _initialize():
