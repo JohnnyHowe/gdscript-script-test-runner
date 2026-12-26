@@ -1,0 +1,9 @@
+{
+    "dependencies":
+    {
+        "jons_godot_utilities_to_sort":
+        {
+            "url": "https://github.com/JohnnyHowe/jons_godot_utilities_to_sort"
+        }
+    }
+}
