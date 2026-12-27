@@ -6,8 +6,11 @@ import { promisify } from "util";
 const controllerId = "gdscriptScriptTestRunner.tests";
 const controllerLabel = "GDScript Script Test Runner";
 const discoveryResultsPath = "discovered_tests.json";
-const discoveryScriptPath = "addons/gdscript-script-test-runner/src/discovery/discover.gd";
-const runScriptPath = "addons/gdscript-script-test-runner/src/run_tests.gd";
+const defaultRunnerPaths = [
+	"addons/resolved/gdscript_script_test_runner",
+	"addons/gdscript-script-test-runner"
+];
+const runnerPathSetting = "runnerPath";
 const runnerWorkDirPath = ".godot/gdscript_script_test_runner";
 const requestedTestsPath = `${runnerWorkDirPath}/requested_tests.json`;
 const testResultsPath = `${runnerWorkDirPath}/test_results.json`;
@@ -93,7 +96,8 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	});
 	const configurationListener = vscode.workspace.onDidChangeConfiguration((event) => {
-		if (event.affectsConfiguration(`${configurationSection}.${projectPathSetting}`)) {
+		if (event.affectsConfiguration(`${configurationSection}.${projectPathSetting}`) ||
+			event.affectsConfiguration(`${configurationSection}.${runnerPathSetting}`)) {
 			void discoverTests(controller);
 		}
 	});
@@ -134,7 +138,39 @@ async function discoverTests(controller: vscode.TestController): Promise<void> {
 	loadTestsFromDiscoveryResults(controller, projectRoot, discoveryResults);
 }
 
+async function resolveRunner(projectRoot: vscode.Uri) {
+	const configuration = vscode.workspace.getConfiguration(configurationSection, projectRoot);
+	const configured = configuration.get<string>(runnerPathSetting, "").trim();
+	const candidates = configured ? [configured] : defaultRunnerPaths;
+
+	for (const directory of candidates) {
+		const root = path.isAbsolute(directory)
+			? vscode.Uri.file(directory)
+			: vscode.Uri.joinPath(projectRoot, directory);
+		const discovery = vscode.Uri.joinPath(root, "src/discovery/discover.gd");
+		const run = vscode.Uri.joinPath(root, "src/run_tests.gd");
+		try {
+			const stats = await Promise.all([discovery, run].map(uri => vscode.workspace.fs.stat(uri)));
+			if (stats.every(stat => stat.type & vscode.FileType.File)) {
+				return { discovery: discovery.fsPath, run: run.fsPath };
+			}
+		} catch {
+			// Try the next installation layout.
+		}
+	}
+
+	vscode.window.showWarningMessage(
+		`GDScript test runner missing or incomplete at ${candidates.join(" or ")}. Check ${configurationSection}.${runnerPathSetting}.`
+	);
+	return undefined;
+}
+
 async function runDiscovery(projectRoot: vscode.Uri): Promise<boolean> {
+	const runner = await resolveRunner(projectRoot);
+	if (!runner) {
+		return false;
+	}
+
 	try {
 		await execFileAsync(
 			"godot",
@@ -144,7 +180,7 @@ async function runDiscovery(projectRoot: vscode.Uri): Promise<boolean> {
 				"--headless",
 				"--quit",
 				"-s",
-				discoveryScriptPath,
+				runner.discovery,
 				"--",
 				`results_file=res://${discoveryResultsPath}`,
 				"hide_results=true"
@@ -173,6 +209,12 @@ async function runTests(
 			return;
 		}
 
+		const runner = await resolveRunner(projectRoot);
+		if (!runner) {
+			failRequestedTests(run, controller, request, "Could not locate the GDScript test runner.");
+			return;
+		}
+
 		const requestedItems = collectRequestedTestItems(controller, request);
 		if (requestedItems.length === 0) {
 			return;
@@ -189,7 +231,7 @@ async function runTests(
 		await writeJsonFile(projectRoot, requestedTestsPath, suite);
 		await writeJsonFile(projectRoot, testResultsPath, { files: [] });
 
-		const execution = await runGodotTests(projectRoot, token);
+		const execution = await runGodotTests(projectRoot, runner.run, token);
 		const results = await loadRunResults(projectRoot);
 		if (results === undefined) {
 			const detail = execution.message ? ` ${execution.message}` : "";
@@ -415,6 +457,7 @@ async function writeJsonFile(projectRoot: vscode.Uri, relativePath: string, valu
 
 async function runGodotTests(
 	projectRoot: vscode.Uri,
+	runScriptPath: string,
 	token: vscode.CancellationToken
 ): Promise<{ message?: string }> {
 	return new Promise((resolve) => {

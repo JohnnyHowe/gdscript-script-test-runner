@@ -21,6 +21,12 @@
 		"configuration": {
 			"title": "GDScript Script Test Runner",
 			"properties": {
+				"gdscriptScriptTestRunner.runnerPath": {
+					"type": "string",
+					"default": "",
+					"scope": "resource",
+					"description": "Runner addon directory, absolute or relative to the Godot project. Leave empty to check the dependency manager installation first, then the traditional addon."
+				},
 				"gdscriptScriptTestRunner.projectPath": {
 					"type": "string",
 					"default": "",
