@@ -29,6 +29,18 @@ TODO
 
 This addon includes a local VS Code extension in `vscode-extension/` that discovers and runs tests from VS Code's Test Explorer.
 
+### Test Explorer
+
+Use the tree view to run a directory, file or individual method. Changing these settings refreshes discovery automatically.
+
+| Setting | Default | Behaviour |
+| --- | --- | --- |
+| `gdscriptScriptTestRunner.testHierarchy` | `compact` | Combine chains of directories with only one child. Use `folders` to run each directory separately or `flat` to list files at the top level. |
+| `gdscriptScriptTestRunner.stripTestFileSuffix` | `false` | Hide the `.tests.gd` suffix in file labels. |
+| `gdscriptScriptTestRunner.stripTestMethodPrefix` | `false` | Hide the `test_` prefix in method labels. |
+
+Labels do not affect test IDs, source navigation or the names sent to Godot.
+
 ### Installing
 
 In VSCode, run `Extensions: Install from VSIX...` and select `vscode-extension/gdscript-script-test-runner-vscode.vsix`.

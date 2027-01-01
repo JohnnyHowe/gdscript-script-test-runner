@@ -96,8 +96,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	});
 	const configurationListener = vscode.workspace.onDidChangeConfiguration((event) => {
-		if (event.affectsConfiguration(`${configurationSection}.${projectPathSetting}`) ||
-			event.affectsConfiguration(`${configurationSection}.${runnerPathSetting}`)) {
+		if (event.affectsConfiguration(configurationSection)) {
 			void discoverTests(controller);
 		}
 	});
@@ -320,24 +319,49 @@ async function loadRunResults(projectRoot: vscode.Uri): Promise<RunResults | und
 	}
 }
 
+class TestDirectory {
+	readonly folders = new Map<string, TestDirectory>();
+	readonly files: vscode.TestItem[] = [];
+}
+
 function loadTestsFromDiscoveryResults(
 	controller: vscode.TestController,
 	projectRoot: vscode.Uri,
 	results: DiscoveryResults
 ): void {
+	const config = vscode.workspace.getConfiguration(configurationSection, projectRoot);
+	const hierarchy = config.get<string>("testHierarchy", "compact");
+	const stripSuffix = config.get("stripTestFileSuffix", false);
+	const stripPrefix = config.get("stripTestMethodPrefix", false);
+	const root = new TestDirectory();
+
 	for (const testFile of results.files ?? []) {
 		if (!isDiscoveredTestFile(testFile)) {
 			continue;
 		}
 
+		let directory = root;
+		if (hierarchy !== "flat") {
+			const parts = testFile.file_path.replace(/^res:\/\//, "").split("/");
+			for (const part of parts.slice(0, -1)) {
+				let child = directory.folders.get(part);
+				if (!child) {
+					child = new TestDirectory();
+					directory.folders.set(part, child);
+				}
+				directory = child;
+			}
+		}
+
+		const filename = path.basename(testFile.file_path);
 		const scriptUri = resPathToUri(projectRoot, testFile.file_path);
 		const scriptItem = controller.createTestItem(
 			testFile.file_path,
-			path.basename(testFile.file_path),
+			stripSuffix ? filename.replace(/\.tests\.gd$/, "") || filename : filename,
 			scriptUri
 		);
 
-		controller.items.add(scriptItem);
+		directory.files.push(scriptItem);
 
 		for (const testCase of testFile.cases ?? []) {
 			if (!isDiscoveredTestCase(testCase)) {
@@ -347,7 +371,7 @@ function loadTestsFromDiscoveryResults(
 			const testUri = resPathToUri(projectRoot, testCase.file_path);
 			const testItem = controller.createTestItem(
 				`${testCase.file_path}::${testCase.method_name}`,
-				testCase.method_name,
+				stripPrefix ? testCase.method_name.replace(/^test_/, "") || testCase.method_name : testCase.method_name,
 				testUri
 			);
 
@@ -355,6 +379,28 @@ function loadTestsFromDiscoveryResults(
 			scriptItem.children.add(testItem);
 		}
 	}
+
+	function addDirectory(directory: TestDirectory, parent: vscode.TestItemCollection, prefix: string): void {
+		for (const [name, child] of directory.folders) {
+			let label = name;
+			let folder = child;
+			while (hierarchy === "compact" && folder.files.length === 0 && folder.folders.size === 1) {
+				const [[nextName, nextFolder]] = folder.folders;
+				label += "/" + nextName;
+				folder = nextFolder;
+			}
+
+			const id = prefix + label + "/";
+			const item = controller.createTestItem(id, label);
+			addDirectory(folder, item.children, id);
+			parent.add(item);
+		}
+		for (const file of directory.files) {
+			parent.add(file);
+		}
+	}
+
+	addDirectory(root, controller.items, "res://");
 }
 
 function isDiscoveredTestFile(value: DiscoveredTestFile | null | undefined): value is DiscoveredTestFile {
@@ -393,7 +439,7 @@ function appendRunnableTestItems(
 		return;
 	}
 
-	if (item.children.size === 0) {
+	if (testCaseFromItem(item) !== undefined) {
 		itemsById.set(item.id, item);
 		return;
 	}

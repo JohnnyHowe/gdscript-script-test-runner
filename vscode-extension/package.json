@@ -2,7 +2,7 @@
 	"name": "gdscript-script-test-runner-vscode",
 	"displayName": "GDScript Script Test Runner",
 	"description": "VS Code integration for the GDScript Script Test Runner addon.",
-	"version": "0.0.1",
+	"version": "0.0.2",
 	"publisher": "local",
 	"license": "MIT",
 	"engines": {
@@ -32,6 +32,29 @@
 					"default": "",
 					"scope": "resource",
 					"description": "Path to the Godot project root, relative to the workspace folder or absolute. An empty value uses the workspace folder."
+				},
+				"gdscriptScriptTestRunner.testHierarchy": {
+					"type": "string",
+					"default": "compact",
+					"scope": "resource",
+					"description": "Group tests by directory. Compact combines chains of single-child directories. Flat shows files at the top level.",
+					"enum": [
+						"compact",
+						"folders",
+						"flat"
+					]
+				},
+				"gdscriptScriptTestRunner.stripTestFileSuffix": {
+					"type": "boolean",
+					"default": false,
+					"scope": "resource",
+					"description": "Hide .tests.gd in Test Explorer labels."
+				},
+				"gdscriptScriptTestRunner.stripTestMethodPrefix": {
+					"type": "boolean",
+					"default": false,
+					"scope": "resource",
+					"description": "Hide test_ at the start of test method labels."
 				}
 			}
 		},
